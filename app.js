@@ -17,7 +17,9 @@ const rand = n => Math.floor(Math.random() * n);
 const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = rand(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const newId = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
 const genCode = () => Array.from({ length: 5 }, () => CODE_CHARS[rand(CODE_CHARS.length)]).join('');
-const maxImp = n => Math.max(1, Math.floor((n - 1) / 2));
+const MAX_PLAYERS = 50;
+const MAX_IMP = 20;
+const maxImp = n => Math.max(1, n - 2);   // always leave at least 2 regular players
 const initial = n => esc((n || '?').trim().charAt(0).toUpperCase());
 const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } },
@@ -127,7 +129,7 @@ function hostOnData(conn, d) {
     const name = cleanName(d.name);
     let p = H.players.find(x => x.pid === pid);
     if (!p) {
-      if (H.players.length >= 12) { conn.send({ type: 'error', msg: 'This room is full (12 players).' }); setTimeout(() => conn.close(), 400); return; }
+      if (H.players.length >= MAX_PLAYERS) { conn.send({ type: 'error', msg: `This room is full (${MAX_PLAYERS} players).` }); setTimeout(() => conn.close(), 400); return; }
       p = { pid, name: uniqueName(name, pid), score: 0, connected: true };
       H.players.push(p);
     } else { p.name = uniqueName(name, pid); p.connected = true; }
@@ -169,7 +171,6 @@ function hostAct(pid, d) {
         const c = conns.get(d.pid);
         if (c) { try { c.send({ type: 'kicked' }); } catch {} setTimeout(() => { try { c.close(); } catch {} }, 300); conns.delete(d.pid); }
         H.players = H.players.filter(p => p.pid !== d.pid);
-        H.settings.imposters = Math.min(H.settings.imposters, maxImp(H.players.length));
       }
       break;
     case 'forceClues': if (isHost && H.phase === 'reveal') startClues(); break;
@@ -183,7 +184,7 @@ function hostAct(pid, d) {
 function applySettings(s) {
   const st = H.settings;
   if (s.mode === 'classic' || s.mode === 'undercover') st.mode = s.mode;
-  if (Number.isInteger(s.imposters)) st.imposters = Math.min(Math.max(1, s.imposters), maxImp(Math.max(3, H.players.length)));
+  if (Number.isInteger(s.imposters)) st.imposters = Math.min(Math.max(1, s.imposters), MAX_IMP);
   if (Number.isInteger(s.clueRounds)) st.clueRounds = Math.min(Math.max(1, s.clueRounds), 5);
   if ([0, 15, 30, 45, 60].includes(s.turnTime)) st.turnTime = s.turnTime;
   if (typeof s.hint === 'boolean') st.hint = s.hint;
@@ -193,6 +194,10 @@ function applySettings(s) {
 function newGame() {
   const pids = H.players.filter(p => p.connected).map(p => p.pid);
   if (pids.length < 3) { if (role === 'host') toast('You need at least 3 connected players.'); return; }
+  if (H.settings.imposters > maxImp(pids.length)) {
+    if (role === 'host') toast(`Too many imposters for ${pids.length} players. Choose ${maxImp(pids.length)} or fewer.`);
+    return;
+  }
   const pool = H.settings.cats.flatMap(k => CATS[k].words.map((_, i) => k + ':' + i));
   let avail = pool.filter(x => !H.used.includes(x));
   if (!avail.length) { H.used = []; avail = pool; }
@@ -201,7 +206,7 @@ function newGame() {
   const A = [w[0], w[1]], B = [w[2], w[3]], swap = Math.random() < 0.5;
   const nImp = Math.min(H.settings.imposters, maxImp(pids.length));
   H.game = {
-    no: (H.game?.no || 0) + 1, pids, cat, word: swap ? B : A, decoy: swap ? A : B,
+    no: (H.game?.no || 0) + 1, pids, cat, word: swap ? B : A, decoy: swap ? A : B, clue: [w[4], w[5]],
     imps: shuffle(pids).slice(0, nImp), ready: {}, rounds: [], clueRound: 0, turn: 0, turnEnds: null,
     votes: {}, tally: null, votedOut: null, outcome: null, options: null, guess: null, deltas: {}
   };
@@ -282,13 +287,13 @@ function viewFor(pid) {
       turnLeft: g.turnEnds ? Math.max(0, g.turnEnds - Date.now()) : null, turnTime: H.settings.turnTime,
       votedCount: Object.keys(g.votes).length, myVote: g.votes[pid] || null,
       secret: !inGame ? null
-        : (imp && classic) ? { imposter: true, hint: H.settings.hint ? CATS[g.cat].name : null }
+        : (imp && classic) ? { imposter: true, clue: g.clue }
         : { word: imp ? g.decoy : g.word, category: CATS[g.cat].name }
     };
     if (H.phase === 'guess' || H.phase === 'result') { v.game.votedOut = g.votedOut; v.game.tally = g.tally; }
     if (H.phase === 'guess' && pid === g.votedOut) v.game.options = g.options;
     if (H.phase === 'result') Object.assign(v.game, {
-      imps: g.imps, outcome: g.outcome, word: g.word, decoy: classic ? null : g.decoy, deltas: g.deltas,
+      imps: g.imps, outcome: g.outcome, word: g.word, decoy: classic ? null : g.decoy, clue: classic ? g.clue : null, deltas: g.deltas,
       guessed: g.guess != null ? g.options[g.guess] : null, category: CATS[g.cat].name
     });
   }
@@ -474,7 +479,8 @@ function homeHTML() {
     ${installEvt ? `<button class="btn ghost" data-a="install">Install Imposter on this phone</button>` : ''}
     <details class="panel how"><summary>How to play</summary><ol>
       <li>One player hosts and shares the room code or invite link. Everyone joins on their own phone.</li>
-      <li>Each phone shows its own secret word. The imposter gets no word (Classic) or a slightly different word (Undercover).</li>
+      <li>Each phone shows its own secret word. The imposter gets only a clue about the word (Classic) or a slightly different word (Undercover).</li>
+      <li>Up to ${MAX_PLAYERS} players can join one room. The host chooses how many imposters before starting.</li>
       <li>The app calls out players in a random order. When it's your turn, say one word that hints at your secret word.</li>
       <li>After the clue rounds, everyone votes on their phone for the player they think is the imposter.</li>
       <li>If the imposter is caught in Classic mode, they get one guess at the word to steal the win.</li>
@@ -487,6 +493,7 @@ function homeHTML() {
 function lobbyHTML() {
   const isHost = S.host === me.pid, st = S.settings, n = S.players.length;
   const connected = S.players.filter(p => p.connected).length;
+  const tooMany = connected >= 3 && st.imposters > maxImp(connected);
   const dis = isHost ? '' : 'disabled';
   const body = `
     <div class="panel roomcode">
@@ -495,8 +502,15 @@ function lobbyHTML() {
       <p class="sub">${isHost ? 'Friends open the app and enter this code, or tap your invite link.' : 'You are in. The host will start the game.'}</p>
       ${isHost ? `<div class="row"><button class="btn ghost" data-a="share">Share invite</button><button class="btn ghost" data-a="copy">Copy link</button></div>` : ''}
     </div>
+    <div class="panel imp-card">
+      <span class="label">Imposters${isHost ? '' : ' (set by the host)'}</span>
+      <div class="row"><span class="imp-q">How many imposters this game?</span>${stepper('imposters', st.imposters, 1, MAX_IMP, isHost, true)}</div>
+      <p class="sub" style="font-size:.88rem">${tooMany
+        ? `Too many for ${connected} player${connected === 1 ? '' : 's'}. ${connected >= 3 ? `Lower it to ${maxImp(connected)} or wait for more players.` : 'Wait for more players.'}`
+        : `Needs at least ${st.imposters + 2} players. ${connected} here now.`}</p>
+    </div>
     <div class="panel">
-      <span class="label">Players · ${n}</span>
+      <span class="label">Players · ${n} of ${MAX_PLAYERS}</span>
       <ul class="plist">${S.players.map(p => `
         <li class="${p.connected ? '' : 'off'}"><span class="av">${initial(p.name)}</span><span class="nm">${esc(p.name)}</span>
           ${p.pid === S.host ? '<span class="tag">Host</span>' : ''}${p.pid === me.pid ? '<span class="tag dim">You</span>' : ''}
@@ -507,38 +521,37 @@ function lobbyHTML() {
     <div class="panel">
       <span class="label">Game settings${isHost ? '' : ' (set by the host)'}</span>
       <div class="modes">
-        ${[['classic', 'Classic', 'The imposter gets no word.'], ['undercover', 'Undercover', "The imposter gets a similar word and doesn't know they're the imposter."]]
+        ${[['classic', 'Classic', 'The imposter gets only a clue about the word.'], ['undercover', 'Undercover', "The imposter gets a similar word and doesn't know they're the imposter."]]
           .map(([v, t, d]) => `<button class="mode" data-a="set" data-k="mode" data-v="${v}" aria-pressed="${st.mode === v}" ${dis}><b>${t}</b><span>${d}</span></button>`).join('')}
       </div>
       <div class="row"><span>Clue rounds before voting</span>${stepper('clueRounds', st.clueRounds, 1, 5, isHost)}</div>
-      <div class="row"><span>Imposters</span>${stepper('imposters', st.imposters, 1, maxImp(Math.max(3, n)), isHost)}</div>
       <div class="field"><span>Time per clue</span>
         <div class="seg" role="group" aria-label="Time per clue">${[0, 15, 30, 45, 60].map(v => `<button data-a="set" data-k="turnTime" data-v="${v}" aria-pressed="${st.turnTime === v}" ${dis}>${v ? v + 's' : 'Off'}</button>`).join('')}</div></div>
-      ${st.mode === 'classic' ? `<label class="toggle"><input type="checkbox" id="hint" ${st.hint ? 'checked' : ''} ${dis}> Tell the imposter the category</label>` : ''}
       <span class="label">Word categories</span>
       <div class="chips">${Object.keys(CATS).map(k => `<button class="chip" data-a="cat" data-k="${k}" aria-pressed="${st.cats.includes(k)}" ${dis}>${esc(CATS[k].name)}</button>`).join('')}</div>
     </div>`;
   const foot = isHost
-    ? `${connected < 3 ? `<p class="note">Waiting for players. You need at least 3 (${connected} here).</p>` : ''}
-       <button class="btn primary big" data-a="start" ${connected < 3 ? 'disabled' : ''}>Start game</button>`
+    ? `${connected < 3 ? `<p class="note">Waiting for players. You need at least 3 (${connected} here).</p>`
+        : tooMany ? `<p class="note">Too many imposters for ${connected} players. Lower the number above.</p>` : ''}
+       <button class="btn primary big" data-a="start" ${connected < 3 || tooMany ? 'disabled' : ''}>Start game · ${st.imposters} imposter${st.imposters > 1 ? 's' : ''}</button>`
     : `<p class="note">Waiting for the host to start the game…</p>`;
   return [body, foot];
 }
-function stepper(key, val, min, max, enabled) {
-  return `<div class="stepper"><button data-a="step" data-k="${key}" data-d="-1" aria-label="Fewer" ${!enabled || val <= min ? 'disabled' : ''}>−</button>
+function stepper(key, val, min, max, enabled, big) {
+  return `<div class="stepper${big ? ' big' : ''}"><button data-a="step" data-k="${key}" data-d="-1" aria-label="Fewer" ${!enabled || val <= min ? 'disabled' : ''}>−</button>
     <output>${val}</output><button data-a="step" data-k="${key}" data-d="1" aria-label="More" ${!enabled || val >= max ? 'disabled' : ''}>+</button></div>`;
 }
 
 /* ----- secret word pieces ----- */
 function secretFace() {
   const s = S.game.secret;
-  if (s.imposter) return `<span class="imp-tag">You are the imposter!</span>${s.hint ? `<span class="hint">Category<b>${esc(s.hint)}</b></span>` : ''}`;
+  if (s.imposter) return `<span class="imp-tag">You are the imposter!</span><span class="hint">Your clue<b lang="${me.lang}">${esc(wordOf(s.clue))}</b></span>`;
   return `<span class="lbl">Your word</span>${wordHTML(s.word)}<span class="lbl">${esc(s.category)}</span>`;
 }
 function peekHTML() {
   const s = S.game.secret;
   const inner = ui.peek
-    ? (s.imposter ? `<b>You are the imposter</b>${s.hint ? ` · ${esc(s.hint)}` : ''}` : wordHTML(s.word))
+    ? (s.imposter ? `<span><b>Imposter</b> · clue: <span lang="${me.lang}">${esc(wordOf(s.clue))}</span></span>` : wordHTML(s.word))
     : '<span>Hold here to see your word</span>';
   return `<div class="peek${ui.peek ? ' on' : ''}" id="peek" role="button" aria-label="Hold to see your word">${inner}</div>`;
 }
@@ -550,7 +563,7 @@ function revealHTML() {
     <span class="label">Game ${g.no} · Your secret</span>
     <h2 class="h">${ui.revealed ? (s.imposter ? 'Keep it quiet.' : 'Remember this word.') : 'Tap the disc to see your word.'}</h2>
     <p class="sub">${ui.revealed
-      ? (s.imposter ? "Listen to everyone's clues and try to blend in." : 'Keep your screen hidden. Tap the disc again to hide it.')
+      ? (s.imposter ? "You only get a clue. Use it and everyone's hints to work out the word and blend in." : 'Keep your screen hidden. Tap the disc again to hide it.')
       : 'Make sure nobody is looking at your screen.'}</p>
     <div class="disc-wrap"><button class="disc${ui.revealed ? ' open' : ''}${ui.revealed && s.imposter ? ' imp' : ''}" data-a="flip" aria-live="polite">
       <span class="face">${ui.revealed ? secretFace() : '<span class="tap">Tap to see your word</span>'}</span></button></div>
@@ -627,6 +640,7 @@ function resultBody() {
     <div class="panel words">
       <div><span class="label">Secret word</span>${wordHTML(g.word)}<span class="sub">${esc(g.category)}</span></div>
       ${g.decoy ? `<div><span class="label">Imposter's word</span>${wordHTML(g.decoy)}</div>` : ''}
+      ${g.clue ? `<div><span class="label">Imposter's clue</span>${wordHTML(g.clue)}</div>` : ''}
       ${g.guessed ? `<div><span class="label">Imposter guessed</span>${wordHTML(g.guessed)}</div>` : ''}
     </div>
     ${tallyHTML()}

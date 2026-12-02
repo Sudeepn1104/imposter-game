@@ -1,53 +1,110 @@
-// Word bank. Each entry: [English, Kannada, close decoy English, close decoy Kannada].
-// The decoy is used in Undercover mode (the imposter gets it instead of the secret word).
+// Word bank. Each entry:
+//   [English, Kannada, decoy English, decoy Kannada, clue English, clue Kannada]
+// The decoy is a close word the imposter gets in Undercover mode.
+// The clue is a vague hint that fits both words; the imposter gets it in Classic mode.
 const CATS = {
   food: { name: "Food", words: [
-    ["Dosa","ದೋಸೆ","Idli","ಇಡ್ಲಿ"],["Vada","ವಡೆ","Bonda","ಬೋಂಡಾ"],["Mysore Pak","ಮೈಸೂರು ಪಾಕ್","Jalebi","ಜಿಲೇಬಿ"],
-    ["Biryani","ಬಿರಿಯಾನಿ","Pulao","ಪಲಾವ್"],["Mango","ಮಾವಿನಹಣ್ಣು","Jackfruit","ಹಲಸಿನಹಣ್ಣು"],["Coffee","ಕಾಫಿ","Tea","ಚಹಾ"],
-    ["Ragi Mudde","ರಾಗಿ ಮುದ್ದೆ","Chapati","ಚಪಾತಿ"],["Bisi Bele Bath","ಬಿಸಿಬೇಳೆಬಾತ್","Puliyogare","ಪುಳಿಯೊಗರೆ"],
-    ["Ice cream","ಐಸ್ ಕ್ರೀಮ್","Kulfi","ಕುಲ್ಫಿ"],["Pizza","ಪಿಜ್ಜಾ","Burger","ಬರ್ಗರ್"],["Coconut","ತೆಂಗಿನಕಾಯಿ","Banana","ಬಾಳೆಹಣ್ಣು"],
-    ["Holige","ಹೋಳಿಗೆ","Chiroti","ಚಿರೋಟಿ"],["Pani Puri","ಪಾನಿಪುರಿ","Masala Puri","ಮಸಾಲಪುರಿ"],["Upma","ಉಪ್ಪಿಟ್ಟು","Kesari Bath","ಕೇಸರಿಬಾತ್"],
-    ["Curd rice","ಮೊಸರನ್ನ","Lemon rice","ಚಿತ್ರಾನ್ನ"],["Sambar","ಸಾಂಬಾರ್","Rasam","ಸಾರು"]
+    ["Dosa","ದೋಸೆ","Idli","ಇಡ್ಲಿ","South Indian breakfast","ದಕ್ಷಿಣ ಭಾರತದ ತಿಂಡಿ"],
+    ["Vada","ವಡೆ","Bonda","ಬೋಂಡಾ","Deep-fried snack","ಎಣ್ಣೆಯಲ್ಲಿ ಕರಿದ ತಿಂಡಿ"],
+    ["Mysore Pak","ಮೈಸೂರು ಪಾಕ್","Jalebi","ಜಿಲೇಬಿ","Sweet","ಸಿಹಿ ತಿನಿಸು"],
+    ["Biryani","ಬಿರಿಯಾನಿ","Pulao","ಪಲಾವ್","Rice dish","ಅನ್ನದ ಖಾದ್ಯ"],
+    ["Mango","ಮಾವಿನಹಣ್ಣು","Jackfruit","ಹಲಸಿನಹಣ್ಣು","Summer fruit","ಬೇಸಿಗೆಯ ಹಣ್ಣು"],
+    ["Coffee","ಕಾಫಿ","Tea","ಚಹಾ","Hot drink","ಬಿಸಿ ಪಾನೀಯ"],
+    ["Ragi Mudde","ರಾಗಿ ಮುದ್ದೆ","Chapati","ಚಪಾತಿ","Eaten with curry","ಸಾರಿನ ಜೊತೆ ತಿನ್ನುವುದು"],
+    ["Bisi Bele Bath","ಬಿಸಿಬೇಳೆಬಾತ್","Puliyogare","ಪುಳಿಯೊಗರೆ","Spicy rice","ಖಾರದ ಅನ್ನ"],
+    ["Ice cream","ಐಸ್ ಕ್ರೀಮ್","Kulfi","ಕುಲ್ಫಿ","Cold dessert","ತಣ್ಣನೆಯ ಸಿಹಿ"],
+    ["Pizza","ಪಿಜ್ಜಾ","Burger","ಬರ್ಗರ್","Fast food","ಫಾಸ್ಟ್ ಫುಡ್"],
+    ["Coconut","ತೆಂಗಿನಕಾಯಿ","Banana","ಬಾಳೆಹಣ್ಣು","Grows on a tree","ಮರದಲ್ಲಿ ಬೆಳೆಯುತ್ತದೆ"],
+    ["Holige","ಹೋಳಿಗೆ","Chiroti","ಚಿರೋಟಿ","Festival sweet","ಹಬ್ಬದ ಸಿಹಿ"],
+    ["Pani Puri","ಪಾನಿಪುರಿ","Masala Puri","ಮಸಾಲಪುರಿ","Street food","ರಸ್ತೆ ಬದಿಯ ತಿಂಡಿ"],
+    ["Upma","ಉಪ್ಪಿಟ್ಟು","Kesari Bath","ಕೇಸರಿಬಾತ್","Made from rava","ರವೆಯಿಂದ ಮಾಡುವುದು"],
+    ["Curd rice","ಮೊಸರನ್ನ","Lemon rice","ಚಿತ್ರಾನ್ನ","Lunch box rice","ಊಟದ ಡಬ್ಬಿಯ ಅನ್ನ"],
+    ["Sambar","ಸಾಂಬಾರ್","Rasam","ಸಾರು","Poured on rice","ಅನ್ನಕ್ಕೆ ಹಾಕುವುದು"]
   ]},
   animals: { name: "Animals", words: [
-    ["Elephant","ಆನೆ","Camel","ಒಂಟೆ"],["Tiger","ಹುಲಿ","Lion","ಸಿಂಹ"],["Cat","ಬೆಕ್ಕು","Dog","ನಾಯಿ"],["Cow","ಹಸು","Buffalo","ಎಮ್ಮೆ"],
-    ["Monkey","ಕೋತಿ","Squirrel","ಅಳಿಲು"],["Snake","ಹಾವು","Lizard","ಹಲ್ಲಿ"],["Peacock","ನವಿಲು","Parrot","ಗಿಳಿ"],
-    ["Crow","ಕಾಗೆ","Sparrow","ಗುಬ್ಬಚ್ಚಿ"],["Fish","ಮೀನು","Frog","ಕಪ್ಪೆ"],["Horse","ಕುದುರೆ","Donkey","ಕತ್ತೆ"],
-    ["Rabbit","ಮೊಲ","Deer","ಜಿಂಕೆ"],["Ant","ಇರುವೆ","Mosquito","ಸೊಳ್ಳೆ"],["Owl","ಗೂಬೆ","Bat","ಬಾವಲಿ"],["Tortoise","ಆಮೆ","Crab","ಏಡಿ"]
+    ["Elephant","ಆನೆ","Camel","ಒಂಟೆ","Big animal","ದೊಡ್ಡ ಪ್ರಾಣಿ"],
+    ["Tiger","ಹುಲಿ","Lion","ಸಿಂಹ","Wild cat","ಕಾಡಿನ ಬೆಕ್ಕಿನ ಜಾತಿ"],
+    ["Cat","ಬೆಕ್ಕು","Dog","ನಾಯಿ","Pet","ಸಾಕು ಪ್ರಾಣಿ"],
+    ["Cow","ಹಸು","Buffalo","ಎಮ್ಮೆ","Gives milk","ಹಾಲು ಕೊಡುತ್ತದೆ"],
+    ["Monkey","ಕೋತಿ","Squirrel","ಅಳಿಲು","Climbs trees","ಮರ ಹತ್ತುತ್ತದೆ"],
+    ["Snake","ಹಾವು","Lizard","ಹಲ್ಲಿ","Reptile","ಸರೀಸೃಪ"],
+    ["Peacock","ನವಿಲು","Parrot","ಗಿಳಿ","Colourful bird","ಬಣ್ಣದ ಹಕ್ಕಿ"],
+    ["Crow","ಕಾಗೆ","Sparrow","ಗುಬ್ಬಚ್ಚಿ","Common bird","ಸಾಮಾನ್ಯ ಹಕ್ಕಿ"],
+    ["Fish","ಮೀನು","Frog","ಕಪ್ಪೆ","Lives in water","ನೀರಿನಲ್ಲಿ ಇರುತ್ತದೆ"],
+    ["Horse","ಕುದುರೆ","Donkey","ಕತ್ತೆ","Carries loads","ಭಾರ ಹೊರುತ್ತದೆ"],
+    ["Rabbit","ಮೊಲ","Deer","ಜಿಂಕೆ","Eats grass","ಹುಲ್ಲು ತಿನ್ನುತ್ತದೆ"],
+    ["Ant","ಇರುವೆ","Mosquito","ಸೊಳ್ಳೆ","Tiny insect","ಸಣ್ಣ ಕೀಟ"],
+    ["Owl","ಗೂಬೆ","Bat","ಬಾವಲಿ","Awake at night","ರಾತ್ರಿ ಎಚ್ಚರವಿರುತ್ತದೆ"],
+    ["Tortoise","ಆಮೆ","Crab","ಏಡಿ","Hard shell","ಗಟ್ಟಿ ಚಿಪ್ಪು"]
   ]},
   places: { name: "Places", words: [
-    ["Mysuru Palace","ಮೈಸೂರು ಅರಮನೆ","Bengaluru Palace","ಬೆಂಗಳೂರು ಅರಮನೆ"],["Hampi","ಹಂಪಿ","Badami","ಬಾದಾಮಿ"],
-    ["Jog Falls","ಜೋಗ ಜಲಪಾತ","Abbey Falls","ಅಬ್ಬೆ ಜಲಪಾತ"],["Coorg","ಕೊಡಗು","Chikkamagaluru","ಚಿಕ್ಕಮಗಳೂರು"],
-    ["Lalbagh","ಲಾಲ್‌ಬಾಗ್","Cubbon Park","ಕಬ್ಬನ್ ಪಾರ್ಕ್"],["Beach","ಕಡಲತೀರ","Lake","ಕೆರೆ"],["Temple","ದೇವಸ್ಥಾನ","Church","ಚರ್ಚ್"],
-    ["School","ಶಾಲೆ","College","ಕಾಲೇಜು"],["Hospital","ಆಸ್ಪತ್ರೆ","Medical shop","ಔಷಧಿ ಅಂಗಡಿ"],
-    ["Bus stand","ಬಸ್ ನಿಲ್ದಾಣ","Railway station","ರೈಲು ನಿಲ್ದಾಣ"],["Market","ಮಾರುಕಟ್ಟೆ","Mall","ಮಾಲ್"],
-    ["Cinema hall","ಚಿತ್ರಮಂದಿರ","Stadium","ಕ್ರೀಡಾಂಗಣ"],["Gol Gumbaz","ಗೋಲ ಗುಮ್ಮಟ","Taj Mahal","ತಾಜ್ ಮಹಲ್"]
+    ["Mysuru Palace","ಮೈಸೂರು ಅರಮನೆ","Bengaluru Palace","ಬೆಂಗಳೂರು ಅರಮನೆ","Royal building","ರಾಜರ ಕಟ್ಟಡ"],
+    ["Hampi","ಹಂಪಿ","Badami","ಬಾದಾಮಿ","Ancient ruins","ಪುರಾತನ ಸ್ಮಾರಕ"],
+    ["Jog Falls","ಜೋಗ ಜಲಪಾತ","Abbey Falls","ಅಬ್ಬೆ ಜಲಪಾತ","Water falling from a height","ಎತ್ತರದಿಂದ ಬೀಳುವ ನೀರು"],
+    ["Coorg","ಕೊಡಗು","Chikkamagaluru","ಚಿಕ್ಕಮಗಳೂರು","Coffee hills","ಕಾಫಿ ಬೆಟ್ಟಗಳು"],
+    ["Lalbagh","ಲಾಲ್‌ಬಾಗ್","Cubbon Park","ಕಬ್ಬನ್ ಪಾರ್ಕ್","Bengaluru garden","ಬೆಂಗಳೂರಿನ ಉದ್ಯಾನ"],
+    ["Beach","ಕಡಲತೀರ","Lake","ಕೆರೆ","Evening walk by the water","ನೀರಿನ ಬಳಿ ಸಂಜೆಯ ವಾಕ್"],
+    ["Temple","ದೇವಸ್ಥಾನ","Church","ಚರ್ಚ್","Place of prayer","ಪ್ರಾರ್ಥನೆಯ ಸ್ಥಳ"],
+    ["School","ಶಾಲೆ","College","ಕಾಲೇಜು","Students","ವಿದ್ಯಾರ್ಥಿಗಳು"],
+    ["Hospital","ಆಸ್ಪತ್ರೆ","Medical shop","ಔಷಧಿ ಅಂಗಡಿ","Medicine","ಔಷಧಿ"],
+    ["Bus stand","ಬಸ್ ನಿಲ್ದಾಣ","Railway station","ರೈಲು ನಿಲ್ದಾಣ","Travel","ಪ್ರಯಾಣ"],
+    ["Market","ಮಾರುಕಟ್ಟೆ","Mall","ಮಾಲ್","Shopping","ಖರೀದಿ"],
+    ["Cinema hall","ಚಿತ್ರಮಂದಿರ","Stadium","ಕ್ರೀಡಾಂಗಣ","Big crowd","ದೊಡ್ಡ ಜನಸಂದಣಿ"],
+    ["Gol Gumbaz","ಗೋಲ ಗುಮ್ಮಟ","Taj Mahal","ತಾಜ್ ಮಹಲ್","Famous dome","ಪ್ರಸಿದ್ಧ ಗುಮ್ಮಟ"]
   ]},
   home: { name: "Home things", words: [
-    ["Pressure cooker","ಕುಕ್ಕರ್","Mixie","ಮಿಕ್ಸಿ"],["Umbrella","ಕೊಡೆ","Raincoat","ರೇನ್‌ಕೋಟ್"],["Mirror","ಕನ್ನಡಿ","Comb","ಬಾಚಣಿಗೆ"],
-    ["Pillow","ದಿಂಬು","Blanket","ಹೊದಿಕೆ"],["Fan","ಫ್ಯಾನ್","AC","ಎಸಿ"],["Clock","ಗಡಿಯಾರ","Calendar","ಕ್ಯಾಲೆಂಡರ್"],
-    ["Key","ಬೀಗದ ಕೈ","Lock","ಬೀಗ"],["Broom","ಪೊರಕೆ","Bucket","ಬಕೆಟ್"],["Television","ಟಿವಿ","Radio","ರೇಡಿಯೋ"],
-    ["Spoon","ಚಮಚ","Fork","ಫೋರ್ಕ್"],["Chair","ಕುರ್ಚಿ","Sofa","ಸೋಫಾ"],["Lamp","ದೀಪ","Candle","ಮೇಣದಬತ್ತಿ"],
-    ["Toothbrush","ಹಲ್ಲುಜ್ಜುವ ಬ್ರಷ್","Toothpaste","ಟೂತ್‌ಪೇಸ್ಟ್"]
+    ["Pressure cooker","ಕುಕ್ಕರ್","Mixie","ಮಿಕ್ಸಿ","Kitchen","ಅಡುಗೆಮನೆ"],
+    ["Umbrella","ಕೊಡೆ","Raincoat","ರೇನ್‌ಕೋಟ್","Rainy day","ಮಳೆಗಾಲ"],
+    ["Mirror","ಕನ್ನಡಿ","Comb","ಬಾಚಣಿಗೆ","Getting ready","ಸಿಂಗಾರ"],
+    ["Pillow","ದಿಂಬು","Blanket","ಹೊದಿಕೆ","Bed","ಹಾಸಿಗೆ"],
+    ["Fan","ಫ್ಯಾನ್","AC","ಎಸಿ","Keeps you cool","ತಂಪು ನೀಡುತ್ತದೆ"],
+    ["Clock","ಗಡಿಯಾರ","Calendar","ಕ್ಯಾಲೆಂಡರ್","Time","ಸಮಯ"],
+    ["Key","ಬೀಗದ ಕೈ","Lock","ಬೀಗ","Door","ಬಾಗಿಲು"],
+    ["Broom","ಪೊರಕೆ","Bucket","ಬಕೆಟ್","Cleaning","ಸ್ವಚ್ಛತೆ"],
+    ["Television","ಟಿವಿ","Radio","ರೇಡಿಯೋ","Entertainment at home","ಮನೆಯ ಮನರಂಜನೆ"],
+    ["Spoon","ಚಮಚ","Fork","ಫೋರ್ಕ್","Eating","ಊಟ ಮಾಡುವುದು"],
+    ["Chair","ಕುರ್ಚಿ","Sofa","ಸೋಫಾ","Sit","ಕುಳಿತುಕೊಳ್ಳುವುದು"],
+    ["Lamp","ದೀಪ","Candle","ಮೇಣದಬತ್ತಿ","Light","ಬೆಳಕು"],
+    ["Toothbrush","ಹಲ್ಲುಜ್ಜುವ ಬ್ರಷ್","Toothpaste","ಟೂತ್‌ಪೇಸ್ಟ್","Morning routine","ಬೆಳಗಿನ ದಿನಚರಿ"]
   ]},
   culture: { name: "Festivals & culture", words: [
-    ["Dasara","ದಸರಾ","Diwali","ದೀಪಾವಳಿ"],["Ugadi","ಯುಗಾದಿ","Sankranti","ಸಂಕ್ರಾಂತಿ"],
-    ["Ganesha Chaturthi","ಗಣೇಶ ಚತುರ್ಥಿ","Krishna Janmashtami","ಕೃಷ್ಣ ಜನ್ಮಾಷ್ಟಮಿ"],["Yakshagana","ಯಕ್ಷಗಾನ","Bharatanatyam","ಭರತನಾಟ್ಯ"],
-    ["Rangoli","ರಂಗೋಲಿ","Mehendi","ಮೆಹಂದಿ"],["Wedding","ಮದುವೆ","Birthday","ಹುಟ್ಟುಹಬ್ಬ"],["Kite","ಗಾಳಿಪಟ","Balloon","ಬಲೂನು"],
-    ["Firecracker","ಪಟಾಕಿ","Diya","ಹಣತೆ"],["Jasmine","ಮಲ್ಲಿಗೆ","Rose","ಗುಲಾಬಿ"],["Saree","ಸೀರೆ","Dhoti","ಪಂಚೆ"],
-    ["Veena","ವೀಣೆ","Flute","ಕೊಳಲು"],["Channapatna toys","ಚನ್ನಪಟ್ಟಣದ ಗೊಂಬೆಗಳು","Dasara dolls","ದಸರಾ ಗೊಂಬೆಗಳು"]
+    ["Dasara","ದಸರಾ","Diwali","ದೀಪಾವಳಿ","Big festival","ದೊಡ್ಡ ಹಬ್ಬ"],
+    ["Ugadi","ಯುಗಾದಿ","Sankranti","ಸಂಕ್ರಾಂತಿ","Festival early in the year","ವರ್ಷದ ಆರಂಭದ ಹಬ್ಬ"],
+    ["Ganesha Chaturthi","ಗಣೇಶ ಚತುರ್ಥಿ","Krishna Janmashtami","ಕೃಷ್ಣ ಜನ್ಮಾಷ್ಟಮಿ","A god's birthday","ದೇವರ ಹುಟ್ಟುಹಬ್ಬ"],
+    ["Yakshagana","ಯಕ್ಷಗಾನ","Bharatanatyam","ಭರತನಾಟ್ಯ","Dance","ನೃತ್ಯ"],
+    ["Rangoli","ರಂಗೋಲಿ","Mehendi","ಮೆಹಂದಿ","Designs","ಚಿತ್ತಾರ"],
+    ["Wedding","ಮದುವೆ","Birthday","ಹುಟ್ಟುಹಬ್ಬ","Celebration","ಸಂಭ್ರಮ"],
+    ["Kite","ಗಾಳಿಪಟ","Balloon","ಬಲೂನು","Flies in the air","ಗಾಳಿಯಲ್ಲಿ ಹಾರುತ್ತದೆ"],
+    ["Firecracker","ಪಟಾಕಿ","Diya","ಹಣತೆ","Deepavali night","ದೀಪಾವಳಿಯ ರಾತ್ರಿ"],
+    ["Jasmine","ಮಲ್ಲಿಗೆ","Rose","ಗುಲಾಬಿ","Flower","ಹೂವು"],
+    ["Saree","ಸೀರೆ","Dhoti","ಪಂಚೆ","Traditional clothes","ಸಾಂಪ್ರದಾಯಿಕ ಉಡುಪು"],
+    ["Veena","ವೀಣೆ","Flute","ಕೊಳಲು","Musical instrument","ಸಂಗೀತ ವಾದ್ಯ"],
+    ["Channapatna toys","ಚನ್ನಪಟ್ಟಣದ ಗೊಂಬೆಗಳು","Dasara dolls","ದಸರಾ ಗೊಂಬೆಗಳು","Toys","ಆಟಿಕೆಗಳು"]
   ]},
   sports: { name: "Sports & games", words: [
-    ["Cricket","ಕ್ರಿಕೆಟ್","Football","ಫುಟ್‌ಬಾಲ್"],["Kabaddi","ಕಬಡ್ಡಿ","Kho-Kho","ಖೋ-ಖೋ"],["Chess","ಚದುರಂಗ","Carrom","ಕೇರಂ"],
-    ["Badminton","ಬ್ಯಾಡ್ಮಿಂಟನ್","Tennis","ಟೆನಿಸ್"],["Swimming","ಈಜು","Running","ಓಟ"],["Gilli Danda","ಚಿನ್ನಿ ದಾಂಡು","Marbles","ಗೋಲಿ"],
-    ["Hide and seek","ಕಣ್ಣಾಮುಚ್ಚಾಲೆ","Lagori","ಲಗೋರಿ"],["Snakes and Ladders","ಹಾವು ಏಣಿ ಆಟ","Ludo","ಲೂಡೋ"],
-    ["Cycling","ಸೈಕಲ್ ಸವಾರಿ","Skating","ಸ್ಕೇಟಿಂಗ್"],["Wrestling","ಕುಸ್ತಿ","Boxing","ಬಾಕ್ಸಿಂಗ್"]
+    ["Cricket","ಕ್ರಿಕೆಟ್","Football","ಫುಟ್‌ಬಾಲ್","Team sport","ತಂಡದ ಆಟ"],
+    ["Kabaddi","ಕಬಡ್ಡಿ","Kho-Kho","ಖೋ-ಖೋ","Desi team game","ದೇಸಿ ತಂಡದ ಆಟ"],
+    ["Chess","ಚದುರಂಗ","Carrom","ಕೇರಂ","Board game","ಬೋರ್ಡ್ ಆಟ"],
+    ["Badminton","ಬ್ಯಾಡ್ಮಿಂಟನ್","Tennis","ಟೆನಿಸ್","Racket","ರಾಕೆಟ್"],
+    ["Swimming","ಈಜು","Running","ಓಟ","Race","ಸ್ಪರ್ಧೆ"],
+    ["Gilli Danda","ಚಿನ್ನಿ ದಾಂಡು","Marbles","ಗೋಲಿ","Street game","ಬೀದಿ ಆಟ"],
+    ["Hide and seek","ಕಣ್ಣಾಮುಚ್ಚಾಲೆ","Lagori","ಲಗೋರಿ","Childhood game","ಬಾಲ್ಯದ ಆಟ"],
+    ["Snakes and Ladders","ಹಾವು ಏಣಿ ಆಟ","Ludo","ಲೂಡೋ","Dice","ದಾಳ"],
+    ["Cycling","ಸೈಕಲ್ ಸವಾರಿ","Skating","ಸ್ಕೇಟಿಂಗ್","Wheels","ಚಕ್ರಗಳು"],
+    ["Wrestling","ಕುಸ್ತಿ","Boxing","ಬಾಕ್ಸಿಂಗ್","Fight","ಹೋರಾಟ"]
   ]},
   jobs: { name: "Jobs", words: [
-    ["Doctor","ವೈದ್ಯ","Nurse","ದಾದಿ"],["Teacher","ಶಿಕ್ಷಕ","Principal","ಮುಖ್ಯೋಪಾಧ್ಯಾಯ"],["Farmer","ರೈತ","Gardener","ತೋಟಗಾರ"],
-    ["Police","ಪೊಲೀಸ್","Soldier","ಸೈನಿಕ"],["Pilot","ಪೈಲಟ್","Driver","ಚಾಲಕ"],["Cook","ಅಡುಗೆಯವರು","Waiter","ವೇಟರ್"],
-    ["Tailor","ದರ್ಜಿ","Barber","ಕ್ಷೌರಿಕ"],["Lawyer","ವಕೀಲ","Judge","ನ್ಯಾಯಾಧೀಶ"],["Postman","ಅಂಚೆಯವರು","Delivery person","ಡೆಲಿವರಿ ಹುಡುಗ"],
-    ["Auto driver","ಆಟೋ ಚಾಲಕ","Taxi driver","ಟ್ಯಾಕ್ಸಿ ಚಾಲಕ"],["Actor","ನಟ","Singer","ಗಾಯಕ"],
-    ["Software engineer","ಸಾಫ್ಟ್‌ವೇರ್ ಎಂಜಿನಿಯರ್","Designer","ವಿನ್ಯಾಸಕಾರ"]
+    ["Doctor","ವೈದ್ಯ","Nurse","ದಾದಿ","Hospital","ಆಸ್ಪತ್ರೆ"],
+    ["Teacher","ಶಿಕ್ಷಕ","Principal","ಮುಖ್ಯೋಪಾಧ್ಯಾಯ","School","ಶಾಲೆ"],
+    ["Farmer","ರೈತ","Gardener","ತೋಟಗಾರ","Plants","ಗಿಡಗಳು"],
+    ["Police","ಪೊಲೀಸ್","Soldier","ಸೈನಿಕ","Uniform","ಸಮವಸ್ತ್ರ"],
+    ["Pilot","ಪೈಲಟ್","Driver","ಚಾಲಕ","Vehicle","ವಾಹನ"],
+    ["Cook","ಅಡುಗೆಯವರು","Waiter","ವೇಟರ್","Restaurant","ಹೋಟೆಲ್"],
+    ["Tailor","ದರ್ಜಿ","Barber","ಕ್ಷೌರಿಕ","Scissors","ಕತ್ತರಿ"],
+    ["Lawyer","ವಕೀಲ","Judge","ನ್ಯಾಯಾಧೀಶ","Court","ನ್ಯಾಯಾಲಯ"],
+    ["Postman","ಅಂಚೆಯವರು","Delivery person","ಡೆಲಿವರಿ ಹುಡುಗ","Brings things to your door","ಮನೆಗೆ ತಂದು ಕೊಡುತ್ತಾರೆ"],
+    ["Auto driver","ಆಟೋ ಚಾಲಕ","Taxi driver","ಟ್ಯಾಕ್ಸಿ ಚಾಲಕ","Takes passengers","ಪ್ರಯಾಣಿಕರನ್ನು ಕರೆದೊಯ್ಯುತ್ತಾರೆ"],
+    ["Actor","ನಟ","Singer","ಗಾಯಕ","Stage","ವೇದಿಕೆ"],
+    ["Software engineer","ಸಾಫ್ಟ್‌ವೇರ್ ಎಂಜಿನಿಯರ್","Designer","ವಿನ್ಯಾಸಕಾರ","Laptop","ಲ್ಯಾಪ್‌ಟಾಪ್"]
   ]}
 };

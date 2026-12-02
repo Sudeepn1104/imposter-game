@@ -92,6 +92,10 @@ button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid
 .stepper button{width:36px;height:36px;border:0;border-radius:9px;background:var(--panel-2);font-size:1.2rem;cursor:pointer}
 .stepper button:disabled{opacity:.3;cursor:not-allowed}
 .stepper output{min-width:30px;text-align:center;font-weight:700;font-variant-numeric:tabular-nums}
+.stepper.big button{width:46px;height:46px;font-size:1.5rem}
+.stepper.big output{min-width:44px;font-family:var(--display);font-weight:800;font-size:1.8rem;padding-top:4px}
+.imp-card{border-color:var(--lac)}
+.imp-q{font-family:var(--display);font-weight:700;font-size:1.15rem;line-height:1.2;flex:1;min-width:0}
 .toggle{display:flex;gap:10px;align-items:center;cursor:pointer}
 .toggle input{width:20px;height:20px;accent-color:var(--turmeric)}
 .modes{display:grid;grid-template-columns:1fr 1fr;gap:8px}
