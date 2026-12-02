@@ -10,7 +10,6 @@ const CATS = {
     ["Biryani","ಬಿರಿಯಾನಿ","Pulao","ಪಲಾವ್","Basmati rice","ಬಾಸ್ಮತಿ ಅಕ್ಕಿ"],
     ["Mango","ಮಾವಿನಹಣ್ಣು","Jackfruit","ಹಲಸಿನಹಣ್ಣು","Yellow fruit","ಹಳದಿ ಹಣ್ಣು"],
     ["Coffee","ಕಾಫಿ","Tea","ಚಹಾ","Caffeine","ಕೆಫೀನ್"],
-    ["Ragi Mudde","ರಾಗಿ ಮುದ್ದೆ","Chapati","ಚಪಾತಿ","Dinner with curry","ಸಾರಿನ ಜೊತೆ ರಾತ್ರಿ ಊಟ"],
     ["Bisi Bele Bath","ಬಿಸಿಬೇಳೆಬಾತ್","Puliyogare","ಪುಳಿಯೊಗರೆ","Masala rice","ಮಸಾಲೆ ಅನ್ನ"],
     ["Ice cream","ಐಸ್ ಕ್ರೀಮ್","Kulfi","ಕುಲ್ಫಿ","Cold and sweet","ತಣ್ಣಗೆ, ಸಿಹಿ"],
     ["Pizza","ಪಿಜ್ಜಾ","Burger","ಬರ್ಗರ್","Cheese","ಚೀಸ್"],
@@ -103,7 +102,6 @@ const CATS = {
     ["Tailor","ದರ್ಜಿ","Barber","ಕ್ಷೌರಿಕ","Scissors","ಕತ್ತರಿ"],
     ["Lawyer","ವಕೀಲ","Judge","ನ್ಯಾಯಾಧೀಶ","Court case","ಕೋರ್ಟ್ ಕೇಸ್"],
     ["Postman","ಅಂಚೆಯವರು","Delivery person","ಡೆಲಿವರಿ ಹುಡುಗ","Parcel","ಪಾರ್ಸೆಲ್"],
-    ["Auto driver","ಆಟೋ ಚಾಲಕ","Taxi driver","ಟ್ಯಾಕ್ಸಿ ಚಾಲಕ","Fare","ಬಾಡಿಗೆ"],
     ["Actor","ನಟ","Singer","ಗಾಯಕ","Famous","ಪ್ರಸಿದ್ಧ"],
     ["Software engineer","ಸಾಫ್ಟ್‌ವೇರ್ ಎಂಜಿನಿಯರ್","Designer","ವಿನ್ಯಾಸಕಾರ","Office laptop","ಆಫೀಸ್ ಲ್ಯಾಪ್‌ಟಾಪ್"]
   ]}

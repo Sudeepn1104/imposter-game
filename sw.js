@@ -1,6 +1,6 @@
 // Service worker: makes the app installable and opens it quickly.
 // Network first so players always get the newest version; the cache is a fallback.
-const CACHE = 'imposter-v4';
+const CACHE = 'imposter-v5';
 const SHELL = ['./', './index.html', './style.css', './app.js', './words.js', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-512.png'];
 
