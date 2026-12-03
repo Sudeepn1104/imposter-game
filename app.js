@@ -203,7 +203,12 @@ function newGame() {
   if (!avail.length) { H.used = []; avail = pool; }
   const key = avail[rand(avail.length)]; H.used.push(key);
   const [cat, i] = key.split(':'); const w = CATS[cat].words[+i];
-  const A = [w[0], w[1]], B = [w[2], w[3]], swap = Math.random() < 0.5;
+  // Words with a paired similar word swap at random. Words without one get another word
+  // from the same category as the Undercover imposter's word.
+  const A = [w[0], w[1]];
+  let B, swap = false;
+  if (w[2]) { B = [w[2], w[3]]; swap = Math.random() < 0.5; }
+  else { const o = CATS[cat].words.filter(x => x[0] !== w[0]); const p = o[rand(o.length)]; B = [p[0], p[1]]; }
   const nImp = Math.min(H.settings.imposters, maxImp(pids.length));
   H.game = {
     no: (H.game?.no || 0) + 1, pids, cat, word: swap ? B : A, decoy: swap ? A : B, clue: [w[4], w[5]],
@@ -254,7 +259,7 @@ function tally() {
   const caught = g.votedOut && g.imps.includes(g.votedOut);
   if (caught && H.settings.mode === 'classic') {
     const all = [];
-    CATS[g.cat].words.forEach(w => { all.push([w[0], w[1]]); all.push([w[2], w[3]]); });
+    CATS[g.cat].words.forEach(w => { all.push([w[0], w[1]]); if (w[2]) all.push([w[2], w[3]]); });
     const others = shuffle(all.filter((w, i) => w[0] !== g.word[0] && all.findIndex(x => x[0] === w[0]) === i)).slice(0, 5);
     g.options = shuffle([g.word, ...others]);
     H.phase = 'guess';
@@ -527,7 +532,8 @@ function lobbyHTML() {
       <div class="row"><span>Clue rounds before voting</span>${stepper('clueRounds', st.clueRounds, 1, 5, isHost)}</div>
       <div class="field"><span>Time per clue</span>
         <div class="seg" role="group" aria-label="Time per clue">${[0, 15, 30, 45, 60].map(v => `<button data-a="set" data-k="turnTime" data-v="${v}" aria-pressed="${st.turnTime === v}" ${dis}>${v ? v + 's' : 'Off'}</button>`).join('')}</div></div>
-      <span class="label">Word categories</span>
+      <div class="cat-head"><span class="label">Word categories · ${st.cats.length} of ${Object.keys(CATS).length}</span>
+        ${isHost ? `<span><button class="linkbtn" data-a="catAll">All</button> <button class="linkbtn" data-a="catNone">Clear</button></span>` : ''}</div>
       <div class="chips">${Object.keys(CATS).map(k => `<button class="chip" data-a="cat" data-k="${k}" aria-pressed="${st.cats.includes(k)}" ${dis}>${esc(CATS[k].name)}</button>`).join('')}</div>
     </div>`;
   const foot = isHost
@@ -716,6 +722,9 @@ const ACT = {
     if (!next.length) { toast('Keep at least one category.'); return; }
     send({ type: 'settings', s: { cats: next } });
   },
+  catAll() { send({ type: 'settings', s: { cats: Object.keys(CATS) } }); },
+  // Clear keeps one category, since a game needs at least one; the host then taps the ones they want.
+  catNone() { send({ type: 'settings', s: { cats: [S.settings.cats[0] || Object.keys(CATS)[0]] } }); toast('Cleared. Tap the categories you want.'); },
   kick(b) { send({ type: 'kick', pid: b.dataset.pid }); },
   start() { send({ type: 'start' }); },
   lobby() { send({ type: 'lobby' }); },

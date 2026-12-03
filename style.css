@@ -83,6 +83,9 @@ button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid
 .seg button:disabled{cursor:default}
 
 .chips{display:flex;flex-wrap:wrap;gap:8px}
+.cat-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:6px}
+.linkbtn{background:none;border:0;color:var(--turmeric);font:inherit;font-size:.85rem;font-weight:600;padding:6px 4px;cursor:pointer}
+.linkbtn:hover{text-decoration:underline}
 .chip{border:1px solid var(--line);background:var(--night);color:var(--muted);border-radius:999px;padding:7px 14px;font-weight:600;font-size:.9rem;cursor:pointer}
 .chip[aria-pressed="true"]{background:var(--panel-2);border-color:var(--turmeric);color:var(--text)}
 .chip[aria-pressed="true"]::before{content:"✓ ";color:var(--turmeric)}
