@@ -2,7 +2,7 @@
 /*
   Imposter: multiplayer secret-word game.
   The host's phone runs the room. Other phones join with a 5-letter room code and talk to the host
-  over WebRTC (PeerJS). The host sends every player only their own secret, so nobody can see another
+  over WebRTC (PeerJS), or through a public MQTT relay when a direct link fails. The host sends every player only their own secret, so nobody can see another
   player's word on their screen.
 */
 
@@ -34,6 +34,8 @@ store.set('pid', me.pid);
 let role = null;          // 'host' | 'guest' | null
 let peer = null;
 let hostConn = null;      // guest -> host connection
+let guestMode = 'p2p';    // guest: 'p2p' (direct WebRTC) or 'relay' (through a public broker)
+let relayTimer = null, reconnectTries = 0;
 let H = null;             // host: the full room state (only exists on the host's phone)
 let S = null;             // the view of the room this phone is allowed to see
 const conns = new Map();  // host: pid -> connection
@@ -86,18 +88,12 @@ function openHostPeer(attempt) {
     hostResuming = false;
     ui.screen = 'room';
     if (H.phase === 'clues') armTurnTimer(true);
+    openHostRelays();
     sync(); keepAwake();
   });
   peer.on('connection', conn => {
     conn.on('data', d => hostOnData(conn, d));
-    conn.on('close', () => {
-      const pid = conn.pidBound;
-      if (pid && conns.get(pid) === conn) {
-        conns.delete(pid);
-        const p = H.players.find(x => x.pid === pid);
-        if (p) { p.connected = false; sync(); }
-      }
-    });
+    conn.on('close', () => hostConnClosed(conn));
     conn.on('error', () => {});
   });
   peer.on('disconnected', () => { if (!peer.destroyed) setTimeout(() => { try { peer.reconnect(); } catch {} }, 1500); });
@@ -108,10 +104,105 @@ function openHostPeer(attempt) {
       else if (attempt < 10) { ui.msg = `Reopening room ${H.code}… (try ${attempt + 2})`; render(); setTimeout(() => openHostPeer(attempt + 1), 3000); }
       else { store.del('hostRoom'); fail(`Room ${H.code} could not be reopened. Host a new room.`); }
     } else if (['network', 'server-error', 'socket-error', 'socket-closed'].includes(e.type)) {
-      if (ui.screen === 'connecting') fail('Could not reach the game server. Check your internet connection and try again.');
+      // The direct-link server is down or blocked: run the room on the relay alone.
+      if (ui.screen === 'connecting') {
+        if (typeof mqtt === 'undefined') { fail('Could not reach the game server. Check your internet connection and try again.'); return; }
+        hostResuming = false; ui.screen = 'room'; openHostRelays(); sync(); keepAwake();
+      }
     } else if (e.type === 'browser-incompatible') {
       fail('This browser cannot host games. Use Chrome or Safari.');
     }
+  });
+}
+
+function hostConnClosed(conn) {
+  const pid = conn.pidBound;
+  if (pid && conns.get(pid) === conn) {
+    conns.delete(pid);
+    const p = H && H.players.find(x => x.pid === pid);
+    if (p) { p.connected = false; sync(); }
+  }
+}
+
+/* ---------- relay fallback ----------
+   A direct WebRTC link fails when phones are on different networks (mobile data, strict Wi-Fi)
+   and no TURN server is available. Then messages go through a public MQTT broker instead.
+   The host listens on every broker; a guest uses the first broker it reaches. Each guest gets
+   a private mailbox topic named by a random key, so only that phone receives its own secret. */
+const RELAYS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt'];
+const RELAY_ROOT = 'imposter-kw/v1/';
+const relayKey = newId() + newId();
+let relayClients = [];                // host: one client per broker; guest: the one in use
+const relayConns = new Map();         // host: guest key -> relay connection
+
+function mqttOpts(extra) {
+  return { clientId: 'imp-' + newId(), keepalive: 20, reconnectPeriod: 2000, connectTimeout: 8000, clean: true, ...extra };
+}
+
+function openHostRelays() {
+  if (typeof mqtt === 'undefined' || relayClients.some(c => c.roomCode === H.code)) return;
+  closeRelays();
+  const code = H.code, base = RELAY_ROOT + code;
+  relayClients = RELAYS.map(url => {
+    const client = mqtt.connect(url, mqttOpts());
+    client.roomCode = code;
+    client.on('connect', () => client.subscribe(base + '/up', { qos: 1 }));
+    client.on('message', (_t, buf) => {
+      let m; try { m = JSON.parse(buf.toString()); } catch { return; }
+      if (!m || typeof m.k !== 'string' || !m.d || role !== 'host') return;
+      let conn = relayConns.get(m.k);
+      if (m.d.type === 'gone') { if (conn) { relayConns.delete(m.k); conn.closed = true; hostConnClosed(conn); } return; }
+      if (!conn || conn.client !== client) {
+        conn = {
+          client, key: m.k, closed: false,
+          get open() { return !this.closed && this.client.connected; },
+          send(msg) { this.client.publish(base + '/to/' + this.key, JSON.stringify(msg), { qos: 1 }); },
+          close() { this.closed = true; relayConns.delete(this.key); }
+        };
+        relayConns.set(m.k, conn);
+      }
+      hostOnData(conn, m.d);
+    });
+    client.on('error', () => {});
+    return client;
+  });
+}
+
+function closeRelays() {
+  for (const c of relayClients) { try { c.end(false); } catch {} }
+  relayClients = []; relayConns.clear();
+}
+
+// Guest: reach the host through whichever broker connects first.
+function guestRelay() {
+  if (role !== 'guest' || guestMode === 'relay' || typeof mqtt === 'undefined') return;
+  guestMode = 'relay';
+  clearTimeout(retryTimer); retryTimer = null; clearTimeout(relayTimer);
+  try { peer && peer.destroy(); } catch {}
+  const code = ui.code, base = RELAY_ROOT + code;
+  const will = { topic: base + '/up', payload: JSON.stringify({ k: relayKey, d: { type: 'gone' } }), qos: 1 };
+  let chosen = null;
+  relayClients = RELAYS.map(url => {
+    const client = mqtt.connect(url, mqttOpts({ will }));
+    client.on('connect', () => {
+      if (chosen && chosen !== client) return;
+      if (!chosen) {
+        chosen = client;
+        for (const other of relayClients) if (other !== client) { try { other.end(true); } catch {} }
+        relayClients = [client];
+        hostConn = {
+          get open() { return client.connected; },
+          send(msg) { client.publish(base + '/up', JSON.stringify({ k: relayKey, d: msg }), { qos: 1 }); },
+          close() {}
+        };
+      }
+      // Runs again after every reconnect: subscribe to this phone's mailbox and say hello.
+      client.subscribe(base + '/to/' + relayKey, { qos: 1 }, () => hostConn.send({ type: 'join', pid: me.pid, name: me.name }));
+    });
+    client.on('message', (_t, buf) => { if (client !== chosen) return; try { onGuestData(JSON.parse(buf.toString())); } catch {} });
+    client.on('offline', () => { if (client === chosen && S) { ui.offline = true; renderBanner(); } });
+    client.on('error', () => {});
+    return client;
   });
 }
 
@@ -320,24 +411,24 @@ function sync() {
    GUEST
    ===================================================================== */
 function guestJoin(code) {
-  role = 'guest'; ui.code = code; ui.screen = 'connecting'; ui.msg = `Joining room ${code}…`; render();
-  peer = new Peer();
-  peer.on('open', guestConnect);
-  peer.on('disconnected', () => { if (!peer.destroyed) setTimeout(() => { try { peer.reconnect(); } catch {} }, 1500); });
-  peer.on('error', e => {
-    if (e.type === 'peer-unavailable') {
-      if (!S) fail(`No room found with code ${code}. Check the code with the host.`);
-      else { ui.offline = true; renderBanner(); scheduleReconnect(); }
-    } else if (['network', 'server-error', 'socket-error', 'socket-closed'].includes(e.type)) {
-      if (!S) fail('Could not reach the game server. Check your internet connection and try again.');
-      else scheduleReconnect();
-    } else if (e.type === 'browser-incompatible') fail('This browser cannot join games. Use Chrome or Safari.');
+  role = 'guest'; guestMode = 'p2p'; ui.code = code; ui.screen = 'connecting'; ui.msg = `Joining room ${code}…`; render();
+  // Try a direct link first. If no room view arrives quickly, or the direct link errors, use the relay.
+  clearTimeout(relayTimer);
+  relayTimer = setTimeout(() => { if (role === 'guest' && !S) guestRelay(); }, 6000);
+  const p = peer = new Peer();
+  p.on('open', guestConnect);
+  p.on('disconnected', () => { if (!p.destroyed && guestMode === 'p2p') setTimeout(() => { try { p.reconnect(); } catch {} }, 1500); });
+  p.on('error', e => {
+    if (guestMode !== 'p2p') return;
+    if (e.type === 'browser-incompatible' && typeof mqtt === 'undefined') fail('This browser cannot join games. Use Chrome or Safari.');
+    else if (!S) guestRelay();
+    else if (['peer-unavailable', 'network', 'server-error', 'socket-error', 'socket-closed'].includes(e.type)) { ui.offline = true; renderBanner(); scheduleReconnect(); }
   });
   clearTimeout(joinTimeout);
-  joinTimeout = setTimeout(() => { if (role === 'guest' && !S) fail(`Could not connect to room ${code}. Make sure the host still has the app open.`); }, 20000);
+  joinTimeout = setTimeout(() => { if (role === 'guest' && !S) fail(`Could not connect to room ${code}. Check the code, and make sure the host has the app open on screen.`); }, 25000);
 }
 function guestConnect() {
-  if (role !== 'guest') return;
+  if (role !== 'guest' || guestMode !== 'p2p') return;
   const c = peer.connect(PREFIX + ui.code, { reliable: true });
   hostConn = c;
   c.on('open', () => { c.send({ type: 'join', pid: me.pid, name: me.name }); });
@@ -346,7 +437,9 @@ function guestConnect() {
   c.on('error', () => {});
 }
 function scheduleReconnect() {
-  if (retryTimer || role !== 'guest') return;
+  if (retryTimer || role !== 'guest' || guestMode !== 'p2p') return;
+  // A direct link that keeps failing after the game began moves to the relay.
+  if (++reconnectTries > 2) { guestRelay(); return; }
   retryTimer = setTimeout(() => {
     retryTimer = null;
     if (role !== 'guest' || !peer || peer.destroyed) return;
@@ -357,7 +450,7 @@ function scheduleReconnect() {
 function onGuestData(d) {
   if (!d || typeof d !== 'object') return;
   if (d.type === 'state') {
-    clearTimeout(joinTimeout);
+    clearTimeout(joinTimeout); reconnectTries = 0;
     ui.offline = false; renderBanner();
     store.set('lastRoom', { code: ui.code, at: Date.now() });
     if (ui.screen !== 'room') { ui.screen = 'room'; keepAwake(); }
@@ -383,7 +476,9 @@ function setState(v) {
 }
 function teardown() {
   clearTimeout(turnTimer); clearTimeout(retryTimer); clearTimeout(joinTimeout); retryTimer = null;
+  if (role === 'guest' && guestMode === 'relay' && hostConn) { try { hostConn.send({ type: 'gone' }); } catch {} }
   try { peer && peer.destroy(); } catch {}
+  closeRelays(); clearTimeout(relayTimer); guestMode = 'p2p'; reconnectTries = 0;
   peer = null; hostConn = null; conns.clear(); role = null; S = null; H = null; ui.lastKey = ''; ui.offline = false;
   if (wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; }
 }
